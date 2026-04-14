@@ -314,9 +314,187 @@
                 }
 
                 if (count >= 5) {
+                    if (player === WHITE) return true;
+                    if (count === 5) return true;
+                    return false;
+                }
+            }
+
+            return false;
+        }
+
+        function analyzeLine(row, col, dx, dy, player) {
+            let count = 1;
+            let leftBlocked = false;
+            let rightBlocked = false;
+            let leftEmpty = false;
+            let rightEmpty = false;
+            let leftSpace = 0;
+            let rightSpace = 0;
+
+            for (let i = 1; i <= 5; i++) {
+                const newRow = row + dx * i;
+                const newCol = col + dy * i;
+                if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
+                    if (board[newRow][newCol] === player) {
+                        count++;
+                    } else if (board[newRow][newCol] === EMPTY) {
+                        rightEmpty = true;
+                        rightSpace = i;
+                        break;
+                    } else {
+                        rightBlocked = true;
+                        break;
+                    }
+                } else {
+                    rightBlocked = true;
+                    break;
+                }
+            }
+
+            for (let i = 1; i <= 5; i++) {
+                const newRow = row - dx * i;
+                const newCol = col - dy * i;
+                if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
+                    if (board[newRow][newCol] === player) {
+                        count++;
+                    } else if (board[newRow][newCol] === EMPTY) {
+                        leftEmpty = true;
+                        leftSpace = i;
+                        break;
+                    } else {
+                        leftBlocked = true;
+                        break;
+                    }
+                } else {
+                    leftBlocked = true;
+                    break;
+                }
+            }
+
+            return {
+                count,
+                leftBlocked,
+                rightBlocked,
+                leftEmpty,
+                rightEmpty,
+                leftSpace,
+                rightSpace,
+                isLive: !leftBlocked && !rightBlocked && leftEmpty && rightEmpty
+            };
+        }
+
+        function isLiveThree(row, col, player) {
+            const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+            let liveThreeCount = 0;
+
+            for (const [dx, dy] of directions) {
+                const analysis = analyzeLine(row, col, dx, dy, player);
+                
+                if (analysis.count === 3 && analysis.isLive) {
+                    liveThreeCount++;
+                } else if (analysis.count === 3) {
+                    if (!analysis.leftBlocked && analysis.leftEmpty && analysis.leftSpace === 1) {
+                        const checkRow = row - dx;
+                        const checkCol = col - dy;
+                        if (checkRow >= 0 && checkRow < GRID_SIZE && checkCol >= 0 && checkCol < GRID_SIZE) {
+                            const furtherRow = checkRow - dx;
+                            const furtherCol = checkCol - dy;
+                            if (furtherRow >= 0 && furtherRow < GRID_SIZE && furtherCol >= 0 && furtherCol < GRID_SIZE) {
+                                if (board[checkRow][checkCol] === EMPTY && board[furtherRow][furtherCol] === player) {
+                                    liveThreeCount++;
+                                }
+                            }
+                        }
+                    }
+                    if (!analysis.rightBlocked && analysis.rightEmpty && analysis.rightSpace === 1) {
+                        const checkRow = row + dx;
+                        const checkCol = col + dy;
+                        if (checkRow >= 0 && checkRow < GRID_SIZE && checkCol >= 0 && checkCol < GRID_SIZE) {
+                            const furtherRow = checkRow + dx;
+                            const furtherCol = checkCol + dy;
+                            if (furtherRow >= 0 && furtherRow < GRID_SIZE && furtherCol >= 0 && furtherCol < GRID_SIZE) {
+                                if (board[checkRow][checkCol] === EMPTY && board[furtherRow][furtherCol] === player) {
+                                    liveThreeCount++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return liveThreeCount;
+        }
+
+        function countFour(row, col, player) {
+            const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+            let fourCount = 0;
+
+            for (const [dx, dy] of directions) {
+                const analysis = analyzeLine(row, col, dx, dy, player);
+                
+                if (analysis.count === 4) {
+                    fourCount++;
+                } else if (analysis.count === 3) {
+                    if (!analysis.leftBlocked && analysis.leftEmpty && analysis.leftSpace === 1) {
+                        const checkRow = row - dx;
+                        const checkCol = col - dy;
+                        if (checkRow >= 0 && checkRow < GRID_SIZE && checkCol >= 0 && checkCol < GRID_SIZE) {
+                            const furtherRow = checkRow - dx;
+                            const furtherCol = checkCol - dy;
+                            if (furtherRow >= 0 && furtherRow < GRID_SIZE && furtherCol >= 0 && furtherCol < GRID_SIZE) {
+                                if (board[checkRow][checkCol] === EMPTY && board[furtherRow][furtherCol] === player) {
+                                    fourCount++;
+                                }
+                            }
+                        }
+                    }
+                    if (!analysis.rightBlocked && analysis.rightEmpty && analysis.rightSpace === 1) {
+                        const checkRow = row + dx;
+                        const checkCol = col + dy;
+                        if (checkRow >= 0 && checkRow < GRID_SIZE && checkCol >= 0 && checkCol < GRID_SIZE) {
+                            const furtherRow = checkRow + dx;
+                            const furtherCol = checkCol + dy;
+                            if (furtherRow >= 0 && furtherRow < GRID_SIZE && furtherCol >= 0 && furtherCol < GRID_SIZE) {
+                                if (board[checkRow][checkCol] === EMPTY && board[furtherRow][furtherCol] === player) {
+                                    fourCount++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return fourCount;
+        }
+
+        function isOverline(row, col, player) {
+            const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+            for (const [dx, dy] of directions) {
+                const analysis = analyzeLine(row, col, dx, dy, player);
+                if (analysis.count >= 6) {
                     return true;
                 }
             }
+
+            return false;
+        }
+
+        function checkForbidden(row, col) {
+            if (board[row][col] !== EMPTY) return false;
+
+            board[row][col] = BLACK;
+
+            const overline = isOverline(row, col, BLACK);
+            const liveThreeCount = isLiveThree(row, col, BLACK);
+            const fourCount = countFour(row, col, BLACK);
+
+            board[row][col] = EMPTY;
+
+            if (overline) return true;
+            if (liveThreeCount >= 2) return true;
+            if (fourCount >= 2) return true;
 
             return false;
         }
@@ -326,7 +504,8 @@
                 return -1;
             }
 
-            let score = 0;
+            let attackScore = 0;
+            let defenseScore = 0;
             const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
 
             for (const [dx, dy] of directions) {
@@ -353,13 +532,11 @@
                     } else { blocked++; break; }
                 }
 
-                if (count >= 4 && blocked === 0) score += 100000;
-                else if (count >= 4) score += 10000;
-                else if (count === 3 && blocked === 0) score += 1000;
-                else if (count === 3) score += 100;
-                else if (count === 2 && blocked === 0) score += 100;
-                else if (count === 2) score += 10;
-                else if (count === 1) score += 1;
+                if (count >= 4) attackScore = Math.max(attackScore, 200000);
+                else if (count === 3 && blocked === 0) attackScore = Math.max(attackScore, 20000);
+                else if (count === 3) attackScore = Math.max(attackScore, 5000);
+                else if (count === 2 && blocked === 0) attackScore = Math.max(attackScore, 1000);
+                else if (count === 2) attackScore = Math.max(attackScore, 200);
             }
 
             const opponent = player === BLACK ? WHITE : BLACK;
@@ -387,13 +564,15 @@
                     } else { blocked++; break; }
                 }
 
-                if (count >= 4 && blocked === 0) score += 50000;
-                else if (count >= 4) score += 5000;
-                else if (count === 3 && blocked === 0) score += 500;
-                else if (count === 3) score += 50;
+                if (count >= 4 && blocked === 0) defenseScore = Math.max(defenseScore, 500000);
+                else if (count >= 4) defenseScore = Math.max(defenseScore, 400000);
+                else if (count === 3 && blocked === 0) defenseScore = Math.max(defenseScore, 150000);
+                else if (count === 3) defenseScore = Math.max(defenseScore, 30000);
+                else if (count === 2 && blocked === 0) defenseScore = Math.max(defenseScore, 5000);
+                else if (count === 2) defenseScore = Math.max(defenseScore, 500);
             }
 
-            return score;
+            return Math.max(attackScore, defenseScore);
         }
 
         function getAIMove() {
@@ -456,6 +635,11 @@
             const [row, col] = pos;
 
             if (board[row][col] !== EMPTY) return;
+
+            if (currentPlayer === BLACK && checkForbidden(row, col)) {
+                alert('禁手位置，不能落子！');
+                return;
+            }
 
             board[row][col] = currentPlayer;
             lastMove = [row, col];
