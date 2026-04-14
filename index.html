@@ -289,7 +289,7 @@
             for (const [dx, dy] of directions) {
                 let count = 1;
 
-                for (let i = 1; i < 5; i++) {
+                for (let i = 1; i <= 6; i++) {
                     const newRow = row + dx * i;
                     const newCol = col + dy * i;
                     if (newRow >= 0 && newRow < GRID_SIZE && 
@@ -301,7 +301,7 @@
                     }
                 }
 
-                for (let i = 1; i < 5; i++) {
+                for (let i = 1; i <= 6; i++) {
                     const newRow = row - dx * i;
                     const newCol = col - dy * i;
                     if (newRow >= 0 && newRow < GRID_SIZE && 
@@ -313,7 +313,10 @@
                     }
                 }
 
-                if (count >= 5) {
+                if (player === WHITE && count >= 5) {
+                    return true;
+                }
+                if (player === BLACK && count === 5) {
                     return true;
                 }
             }
@@ -321,77 +324,78 @@
             return false;
         }
 
+        function countPattern(row, col, dx, dy, player) {
+            let count = 1;
+            let blocked = 0;
+            let leftEmpty = 0;
+            let rightEmpty = 0;
+            
+            for (let i = 1; i <= 5; i++) {
+                const newRow = row + dx * i;
+                const newCol = col + dy * i;
+                if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
+                    if (board[newRow][newCol] === player) count++;
+                    else if (board[newRow][newCol] === EMPTY) { rightEmpty++; break; }
+                    else { blocked++; break; }
+                } else { blocked++; break; }
+            }
+            
+            for (let i = 1; i <= 5; i++) {
+                const newRow = row - dx * i;
+                const newCol = col - dy * i;
+                if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
+                    if (board[newRow][newCol] === player) count++;
+                    else if (board[newRow][newCol] === EMPTY) { leftEmpty++; break; }
+                    else { blocked++; break; }
+                } else { blocked++; break; }
+            }
+            
+            return { count, blocked, hasEmpty: (leftEmpty + rightEmpty) > 0 };
+        }
+
         function evaluatePosition(row, col, player) {
             if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE || board[row][col] !== EMPTY) {
                 return -1;
             }
 
+            if (player === BLACK && checkForbidden(row, col, BLACK)) {
+                return -1;
+            }
+
             let score = 0;
             const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
-
-            for (const [dx, dy] of directions) {
-                let count = 0;
-                let blocked = 0;
-
-                for (let i = 1; i < 5; i++) {
-                    const newRow = row + dx * i;
-                    const newCol = col + dy * i;
-                    if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
-                        if (board[newRow][newCol] === player) count++;
-                        else if (board[newRow][newCol] !== EMPTY) { blocked++; break; }
-                        else break;
-                    } else { blocked++; break; }
-                }
-
-                for (let i = 1; i < 5; i++) {
-                    const newRow = row - dx * i;
-                    const newCol = col - dy * i;
-                    if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
-                        if (board[newRow][newCol] === player) count++;
-                        else if (board[newRow][newCol] !== EMPTY) { blocked++; break; }
-                        else break;
-                    } else { blocked++; break; }
-                }
-
-                if (count >= 4 && blocked === 0) score += 100000;
-                else if (count >= 4) score += 10000;
-                else if (count === 3 && blocked === 0) score += 1000;
-                else if (count === 3) score += 100;
-                else if (count === 2 && blocked === 0) score += 100;
-                else if (count === 2) score += 10;
-                else if (count === 1) score += 1;
-            }
-
             const opponent = player === BLACK ? WHITE : BLACK;
+
+            board[row][col] = player;
+            
             for (const [dx, dy] of directions) {
-                let count = 0;
-                let blocked = 0;
-
-                for (let i = 1; i < 5; i++) {
-                    const newRow = row + dx * i;
-                    const newCol = col + dy * i;
-                    if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
-                        if (board[newRow][newCol] === opponent) count++;
-                        else if (board[newRow][newCol] !== EMPTY) { blocked++; break; }
-                        else break;
-                    } else { blocked++; break; }
-                }
-
-                for (let i = 1; i < 5; i++) {
-                    const newRow = row - dx * i;
-                    const newCol = col - dy * i;
-                    if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
-                        if (board[newRow][newCol] === opponent) count++;
-                        else if (board[newRow][newCol] !== EMPTY) { blocked++; break; }
-                        else break;
-                    } else { blocked++; break; }
-                }
-
-                if (count >= 4 && blocked === 0) score += 50000;
-                else if (count >= 4) score += 5000;
-                else if (count === 3 && blocked === 0) score += 500;
-                else if (count === 3) score += 50;
+                const pattern = countPattern(row, col, dx, dy, player);
+                
+                if (pattern.count >= 5) score += 1000000;
+                else if (pattern.count === 4 && pattern.blocked === 0) score += 200000;
+                else if (pattern.count === 4 && pattern.blocked === 1 && pattern.hasEmpty) score += 50000;
+                else if (pattern.count === 3 && pattern.blocked === 0) score += 30000;
+                else if (pattern.count === 3 && pattern.blocked === 1 && pattern.hasEmpty) score += 1000;
+                else if (pattern.count === 2 && pattern.blocked === 0) score += 500;
+                else if (pattern.count === 2 && pattern.blocked === 1 && pattern.hasEmpty) score += 50;
+                else if (pattern.count === 1 && pattern.blocked === 0) score += 10;
             }
+            
+            for (const [dx, dy] of directions) {
+                const pattern = countPattern(row, col, dx, dy, opponent);
+                
+                if (pattern.count >= 5) score += 900000;
+                else if (pattern.count === 4 && pattern.blocked === 0) score += 150000;
+                else if (pattern.count === 4 && pattern.blocked === 1 && pattern.hasEmpty) score += 40000;
+                else if (pattern.count === 3 && pattern.blocked === 0) score += 25000;
+                else if (pattern.count === 3 && pattern.blocked === 1 && pattern.hasEmpty) score += 800;
+                else if (pattern.count === 2 && pattern.blocked === 0) score += 400;
+            }
+            
+            board[row][col] = EMPTY;
+
+            const centerDist = Math.abs(row - 7) + Math.abs(col - 7);
+            score += (14 - centerDist) * 2;
 
             return score;
         }
@@ -427,6 +431,133 @@
             return bestMove;
         }
 
+        function analyzeLine(row, col, dx, dy, player) {
+            let count = 1;
+            let leftBlocked = false;
+            let rightBlocked = false;
+            let leftSpace = 0;
+            let rightSpace = 0;
+            
+            for (let i = 1; i <= 5; i++) {
+                const newRow = row + dx * i;
+                const newCol = col + dy * i;
+                if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
+                    if (board[newRow][newCol] === player) {
+                        count++;
+                    } else if (board[newRow][newCol] === EMPTY) {
+                        rightSpace++;
+                        break;
+                    } else {
+                        rightBlocked = true;
+                        break;
+                    }
+                } else {
+                    rightBlocked = true;
+                    break;
+                }
+            }
+            
+            for (let i = 1; i <= 5; i++) {
+                const newRow = row - dx * i;
+                const newCol = col - dy * i;
+                if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
+                    if (board[newRow][newCol] === player) {
+                        count++;
+                    } else if (board[newRow][newCol] === EMPTY) {
+                        leftSpace++;
+                        break;
+                    } else {
+                        leftBlocked = true;
+                        break;
+                    }
+                } else {
+                    leftBlocked = true;
+                    break;
+                }
+            }
+            
+            const emptyCount = leftSpace + rightSpace;
+            const blockedCount = (leftBlocked ? 1 : 0) + (rightBlocked ? 1 : 0);
+            
+            return { count, blocked: blockedCount, empty: emptyCount };
+        }
+
+        function isLiveThree(row, col, dx, dy) {
+            let sequence = [];
+            for (let i = -4; i <= 4; i++) {
+                const newRow = row + dx * i;
+                const newCol = col + dy * i;
+                if (newRow >= 0 && newRow < GRID_SIZE && newCol >= 0 && newCol < GRID_SIZE) {
+                    sequence.push(board[newRow][newCol]);
+                } else {
+                    sequence.push(-1);
+                }
+            }
+            
+            const center = 4;
+            sequence[center] = BLACK;
+            
+            let str = sequence.map(s => s === -1 ? 'B' : s === BLACK ? '1' : s === WHITE ? '2' : '0').join('');
+            
+            const live3Patterns = [
+                '01110',
+                '010110',
+                '011010'
+            ];
+            
+            for (const pattern of live3Patterns) {
+                if (str.indexOf(pattern) !== -1) {
+                    return true;
+                }
+            }
+            
+            return false;
+        }
+
+        function isFour(row, col, dx, dy) {
+            const result = analyzeLine(row, col, dx, dy, BLACK);
+            return result.count === 4 && result.blocked < 2;
+        }
+
+        function checkForbidden(row, col, player) {
+            if (player !== BLACK) return false;
+            
+            board[row][col] = BLACK;
+            
+            const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+            
+            for (const [dx, dy] of directions) {
+                const result = analyzeLine(row, col, dx, dy, BLACK);
+                if (result.count >= 6) {
+                    board[row][col] = EMPTY;
+                    return true;
+                }
+                if (result.count === 5) {
+                    board[row][col] = EMPTY;
+                    return false;
+                }
+            }
+            
+            let fourCount = 0;
+            let threeCount = 0;
+            
+            for (const [dx, dy] of directions) {
+                if (isFour(row, col, dx, dy)) {
+                    fourCount++;
+                }
+                if (isLiveThree(row, col, dx, dy)) {
+                    threeCount++;
+                }
+            }
+            
+            board[row][col] = EMPTY;
+            
+            if (fourCount >= 2) return true;
+            if (threeCount >= 2) return true;
+            
+            return false;
+        }
+
         function hasNeighbor(row, col) {
             for (let i = -2; i <= 2; i++) {
                 for (let j = -2; j <= 2; j++) {
@@ -443,6 +574,14 @@
             return false;
         }
 
+        function showMessage(text) {
+            const msg = document.createElement('div');
+            msg.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);color:white;padding:20px 40px;border-radius:10px;font-size:18px;z-index:200;';
+            msg.textContent = text;
+            document.body.appendChild(msg);
+            setTimeout(() => msg.remove(), 1500);
+        }
+
         function handleClick(e) {
             if (gameOver) return;
 
@@ -456,6 +595,11 @@
             const [row, col] = pos;
 
             if (board[row][col] !== EMPTY) return;
+
+            if (checkForbidden(row, col, currentPlayer)) {
+                showMessage('禁手！黑方不能下此位置');
+                return;
+            }
 
             board[row][col] = currentPlayer;
             lastMove = [row, col];
